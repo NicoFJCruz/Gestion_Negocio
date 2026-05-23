@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RolUsuario {
+  ADMINISTRADOR
+  EMPLEADO
+}
+
+enum TipoOperacionComercial {
+  VENTA
+  COMPRA
+}
+
+enum EstadoOperacionComercial {
+  BORRADOR
+  CONFIRMADA
+  CANCELADA
+}
+
+enum TipoMovimientoStock {
+  ENTRADA
+  SALIDA
+  AJUSTE_ENTRADA
+  AJUSTE_SALIDA
+  TRANSFERENCIA_ENTRADA
+  TRANSFERENCIA_SALIDA
+}
+
+enum TipoMovimientoDinero {
+  INGRESO
+  EGRESO
+  AJUSTE_INGRESO
+  AJUSTE_EGRESO
+  TRANSFERENCIA_INGRESO
+  TRANSFERENCIA_EGRESO
+}
+
+model Usuario {
+  id        Int      @id @default(autoincrement())
+  nombre    String
+  email     String   @unique
+  password  String
+  rol       RolUsuario @default(EMPLEADO)
+  esActivo    Boolean  @default(true)
+
+  operacionesComerciales OperacionComercial[]
+  movimientosStock       MovimientoStock[]
+  movimientosDinero      MovimientoDinero[]
+
+  creadoEn     DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
+
+model Cliente {
+  id        Int     @id @default(autoincrement())
+  nombre    String
+  telefono  String?
+  email     String?
+  notas     String?
+  esActivo    Boolean @default(true)
+
+  operacionesComerciales OperacionComercial[]
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
+
+model Proveedor {
+  id        Int     @id @default(autoincrement())
+  nombre    String
+  telefono  String?
+  email     String?
+  notas     String?
+  esActivo    Boolean @default(true)
+
+  operacionesComerciales OperacionComercial[]
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
+
+model Producto {
+  id             Int      @id @default(autoincrement())
+  nombre         String
+  sku            String?  @unique
+  descripcion    String?
+  precioCosto    Decimal  @default(0)
+  precioVenta    Decimal  @default(0)
+  esActivo       Boolean  @default(true)
+
+  stockAlmacenes StockAlmacen[]
+  itemsOperacion ItemOperacionComercial[]
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
+
+model Almacen {
+  id        Int     @id @default(autoincrement())
+  nombre    String
+  ubicacion String?
+  esActivo    Boolean @default(true)
+
+  stockAlmacenes StockAlmacen[]
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
+
+model StockAlmacen {
+  id          Int     @id @default(autoincrement())
+  productoId  Int
+  almacenId   Int
+  cantidad    Decimal @default(0)
+
+  producto Producto @relation(fields: [productoId], references: [id])
+  almacen  Almacen  @relation(fields: [almacenId], references: [id])
+
+  movimientosStock MovimientoStock[]
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@unique([productoId, almacenId])
+}
+
+model Cuenta {
+  id       Int     @id @default(autoincrement())
+  nombre   String
+  balance  Decimal @default(0)
+  esActivo   Boolean @default(true)
+
+  movimientosDinero MovimientoDinero[]
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
+
+model OperacionComercial {
+  id       Int                        @id @default(autoincrement())
+  nombre   String?
+  tipo     TipoOperacionComercial
+  estado   EstadoOperacionComercial @default(BORRADOR)
+  total    Decimal                   @default(0)
+  notas    String?
+
+  usuarioId   Int
+  clienteId   Int?
+  proveedorId Int?
+
+  usuario   Usuario    @relation(fields: [usuarioId], references: [id])
+  cliente   Cliente?   @relation(fields: [clienteId], references: [id])
+  proveedor Proveedor? @relation(fields: [proveedorId], references: [id])
+
+  items              ItemOperacionComercial[]
+  movimientosStock   MovimientoStock[]
+  movimientosDinero  MovimientoDinero[]
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
+
+model ItemOperacionComercial {
+  id           Int     @id @default(autoincrement())
+  operacionId  Int
+  productoId   Int
+  cantidad     Decimal
+  precioUnitario Decimal
+  subtotal     Decimal
+
+  operacion OperacionComercial @relation(fields: [operacionId], references: [id])
+  producto  Producto           @relation(fields: [productoId], references: [id])
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
+
+model MovimientoStock {
+  id               Int                  @id @default(autoincrement())
+  tipo             TipoMovimientoStock
+  cantidad         Decimal
+  notas            String?
+
+  stockAlmacenId   Int
+  operacionId      Int?
+  usuarioId        Int
+
+  stockAlmacen StockAlmacen        @relation(fields: [stockAlmacenId], references: [id])
+  operacion    OperacionComercial? @relation(fields: [operacionId], references: [id])
+  usuario      Usuario             @relation(fields: [usuarioId], references: [id])
+
+  creadoEn DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
+
+model MovimientoDinero {
+  id           Int                   @id @default(autoincrement())
+  tipo         TipoMovimientoDinero
+  monto        Decimal
+  notas        String?
+
+  cuentaId     Int
+  operacionId  Int?
+  usuarioId    Int
+  clienteId    Int?
+
+  cuenta    Cuenta               @relation(fields: [cuentaId], references: [id])
+  operacion OperacionComercial?  @relation(fields: [operacionId], references: [id])
+  usuario   Usuario              @relation(fields: [usuarioId], references: [id])
+
+  creadoEn DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
